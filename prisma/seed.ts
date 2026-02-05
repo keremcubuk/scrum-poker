@@ -7,11 +7,14 @@ async function main() {
   await prisma.vote.deleteMany();
   await prisma.task.deleteMany();
 
+  const existingSprint1 = await prisma.sprint.findUnique({ where: { number: 1 } });
+  const sprint1 = existingSprint1 ?? (await prisma.sprint.create({ data: { number: 1 } }));
+
   // Create sample tasks
   const tasks = [
-    { title: 'User Authentication Flow' },
-    { title: 'Dashboard UI Implementation' },
-    { title: 'API Integration for Payment' },
+    { title: 'User Authentication Flow', link: 'https://example.com/auth' },
+    { title: 'Dashboard UI Implementation', link: 'https://example.com/dashboard' },
+    { title: 'API Integration for Payment', link: 'https://example.com/payment' },
     { title: 'Database Schema Refactoring' },
     { title: 'Unit Tests for Core Services' },
     { title: 'Mobile Responsive Design' },
@@ -19,7 +22,7 @@ async function main() {
 
   for (const task of tasks) {
     await prisma.task.create({
-      data: task,
+      data: { ...task, sprintId: sprint1.id },
     });
   }
 

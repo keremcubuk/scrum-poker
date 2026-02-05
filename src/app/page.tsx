@@ -23,6 +23,9 @@ export default function Home() {
     setLoading(true);
     try {
       const user = await createUser(name.trim());
+      if (!user) {
+        throw new Error('User could not be created');
+      }
       localStorage.setItem('userId', user.id);
       localStorage.setItem('userName', user.name);
       router.push('/vote');

@@ -9,6 +9,7 @@ const STORY_POINTS = [1, 2, 3, 5, 8, 13];
 interface Task {
   id: string;
   title: string;
+  link?: string | null;
 }
 
 interface Vote {
@@ -22,6 +23,17 @@ interface VotingStatus {
   voteCount: number;
   expectedVotes: number;
   isComplete: boolean;
+  votingEndsAt?: Date | string | null;
+  activeSprintNumber?: number | null;
+}
+
+function formatRemaining(ms: number) {
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return hours > 0 ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${minutes}:${pad(seconds)}`;
 }
 
 export default function VotePage() {
@@ -29,6 +41,7 @@ export default function VotePage() {
   const [userVotes, setUserVotes] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [votingStatus, setVotingStatus] = useState<VotingStatus | null>(null);
+  const [remainingText, setRemainingText] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [userName, setUserName] = useState<string>('');
   const router = useRouter();
@@ -69,6 +82,43 @@ export default function VotePage() {
     setUserName(storedUserName || '');
     fetchData(storedUserId);
   }, [router, fetchData]);
+
+  useEffect(() => {
+    if (!userId) return;
+    if (!votingStatus?.votingEndsAt) {
+      setRemainingText(null);
+      return;
+    }
+    if (votingStatus.isComplete) {
+      setRemainingText(null);
+      return;
+    }
+
+    const endsAt = new Date(votingStatus.votingEndsAt);
+    if (Number.isNaN(endsAt.getTime())) {
+      setRemainingText(null);
+      return;
+    }
+
+    let didRefresh = false;
+
+    const tick = () => {
+      const diff = endsAt.getTime() - Date.now();
+      if (diff <= 0) {
+        setRemainingText('0:00');
+        if (!didRefresh) {
+          didRefresh = true;
+          fetchData(userId);
+        }
+        return;
+      }
+      setRemainingText(formatRemaining(diff));
+    };
+
+    tick();
+    const interval = setInterval(tick, 1000);
+    return () => clearInterval(interval);
+  }, [votingStatus?.votingEndsAt, votingStatus?.isComplete, userId, fetchData, votingStatus?.activeSprintNumber]);
 
   const handleVote = async (taskId: string, point: number) => {
     if (!userId) return;
@@ -119,6 +169,9 @@ export default function VotePage() {
               <p className="text-gray-600 dark:text-gray-300 mt-1">
                 Hoş geldin, <span className="font-semibold">{userName}</span>
               </p>
+              <p className="text-gray-600 dark:text-gray-300 mt-1 text-sm">
+                Oyladığın Sprint: <span className="font-semibold">{votingStatus?.activeSprintNumber ?? '-'}</span>
+              </p>
             </div>
             <div className="flex flex-col sm:flex-row gap-3">
               <button
@@ -141,37 +194,48 @@ export default function VotePage() {
             <div className="flex flex-wrap gap-4 text-sm text-gray-600 dark:text-gray-400">
               <span>📋 Senin oyların: <strong>{votedCount}/{totalTasks}</strong></span>
               <span>👥 Toplam oylar: <strong>{votingStatus?.voteCount}/{votingStatus?.expectedVotes}</strong></span>
+              {remainingText && (
+                <span>⏱️ Kalan süre: <strong>{remainingText}</strong></span>
+              )}
             </div>
           </div>
         </header>
 
         <div className="space-y-4">
-          {tasks.map((task) => (
+          {tasks.map((task, index) => (
             <div
               key={task.id}
               className="bg-white dark:bg-gray-800 rounded-xl shadow-md p-6"
             >
               <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-                {task.title}
+                <span className="mr-2 text-gray-500 dark:text-gray-400">{index + 1}.</span>
+                {task.link ? (
+                  <a
+                    href={task.link}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline text-blue-700 dark:text-blue-300 hover:text-blue-900 dark:hover:text-blue-200"
+                  >
+                    {task.title}
+                  </a>
+                ) : (
+                  task.title
+                )}
               </h3>
               
               <div className="flex flex-wrap gap-2">
                 {STORY_POINTS.map((point) => {
                   const isSelected = userVotes[task.id] === point;
-                  const hasVoted = task.id in userVotes;
                   
                   return (
                     <button
                       key={point}
                       onClick={() => handleVote(task.id, point)}
-                      disabled={hasVoted}
                       className={`
                         w-12 h-12 rounded-lg font-bold text-lg transition-all
                         ${isSelected
                           ? 'bg-blue-600 text-white ring-2 ring-blue-400'
-                          : hasVoted
-                            ? 'bg-gray-100 dark:bg-gray-700 text-gray-400 cursor-not-allowed'
-                            : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-blue-100 dark:hover:bg-blue-900 hover:text-blue-600'
+                          : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-blue-100 dark:hover:bg-blue-900 hover:text-blue-600'
                         }
                       `}
                     >

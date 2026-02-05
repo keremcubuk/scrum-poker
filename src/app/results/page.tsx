@@ -9,8 +9,8 @@ interface TaskResult {
   title: string;
   voteCount: number;
   average: number | null;
-  min: { point: number; userName: string } | null;
-  max: { point: number; userName: string } | null;
+  min: { point: number; users: { id: string; name: string }[] } | null;
+  max: { point: number; users: { id: string; name: string }[] } | null;
 }
 
 export default function ResultsPage() {
@@ -113,7 +113,7 @@ export default function ResultsPage() {
                       En Düşük
                     </div>
                     <div className="text-xs text-gray-500 dark:text-gray-500 mt-1">
-                      {task.min?.userName}
+                      {task.min?.users.map((u) => u.name).join(', ')}
                     </div>
                   </div>
 
@@ -125,7 +125,7 @@ export default function ResultsPage() {
                       En Yüksek
                     </div>
                     <div className="text-xs text-gray-500 dark:text-gray-500 mt-1">
-                      {task.max?.userName}
+                      {task.max?.users.map((u) => u.name).join(', ')}
                     </div>
                   </div>
 

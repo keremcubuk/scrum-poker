@@ -13,15 +13,30 @@ datasource db {
 model User {
   id        String   @id @default(uuid())
   name      String
+  nameNormalized String? @unique
   createdAt DateTime @default(now())
   votes     Vote[]
+}
+
+model Sprint {
+  id         String   @id @default(uuid())
+  number     Int      @unique
+  isArchived Boolean  @default(false)
+  archivedAt DateTime?
+  createdAt  DateTime @default(now())
+
+  tasks Task[]
 }
 
 model Task {
   id        String   @id @default(uuid())
   title     String
+  link      String?
   createdAt DateTime @default(now())
   votes     Vote[]
+
+  sprintId String?
+  sprint   Sprint?  @relation(fields: [sprintId], references: [id])
 }
 
 model Vote {
@@ -41,5 +56,8 @@ model Vote {
 model SprintStatus {
   id               String   @id @default("current")
   isVotingComplete Boolean  @default(false)
+  votingEndsAt      DateTime?
+  activeSprintId    String?
+  resultsSprintId   String?
   updatedAt        DateTime @updatedAt
 }
